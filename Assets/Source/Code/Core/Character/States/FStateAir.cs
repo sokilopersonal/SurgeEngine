@@ -1,4 +1,4 @@
-﻿using SurgeEngine.Source.Code.Core.Character.States.BaseStates;
+using SurgeEngine.Source.Code.Core.Character.States.BaseStates;
 using SurgeEngine.Source.Code.Core.Character.System;
 using SurgeEngine.Source.Code.Infrastructure.Custom;
 using UnityEngine;
@@ -29,8 +29,19 @@ namespace SurgeEngine.Source.Code.Core.Character.States
             {
                 Character.Flags.AddFlag(new Flag(FlagType.OutOfControl, 0.5f));
             }
+
+            if (GetType() == typeof(FStateAir) && StateMachine.PreviousState is FStateGround && Mathf.Abs(Kinematics.Angle - 90f) < 10f && Kinematics.Velocity.y > 3f)
+            {
+                Model.StartWallFlip(1f);
+            }
             
             Kinematics.Normal = Vector3.up;
+        }
+
+        public override void OnExit()
+        {
+            base.OnExit();
+            Model.StopWallFlip();
         }
 
         public override void OnTick(float dt)

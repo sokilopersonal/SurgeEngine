@@ -38,6 +38,7 @@ namespace SurgeEngine.Source.Code.Core.Character.States
 
         public override void OnExit()
         {
+            base.OnExit();
             Model.ResetCollisionToDefault();
 
             _released = false;
@@ -73,7 +74,10 @@ namespace SurgeEngine.Source.Code.Core.Character.States
             Vector3 vertical = Kinematics.VerticalVelocity;
             if (_time < _config.jumpMaxTime)
             {
-                Rigidbody.linearVelocity += Rigidbody.transform.up * (_config.jumpHoldSpeed * dt);
+                if (!Character.Flags.HasFlag(FlagType.OutOfControl))
+                {
+                    Rigidbody.linearVelocity += Rigidbody.transform.up * (_config.jumpHoldSpeed * dt);
+                }
             }
             else
             {

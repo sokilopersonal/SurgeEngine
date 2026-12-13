@@ -53,9 +53,9 @@ namespace SurgeEngine.Source.Code.Core.Character.States
                 );
             }
 
-            if (SpringObject.IsWallWalk)
+            if (SpringObject.IsWallWalk && HandleWallWalk(dir))
             {
-                HandleWallWalk(dir);
+                return;
             }
 
             float targetDistance = SpringObject.KeepVelocityDistance;
@@ -68,19 +68,29 @@ namespace SurgeEngine.Source.Code.Core.Character.States
             Model.VelocityRotation(dir);
         }
 
-        private void HandleWallWalk(Vector3 dir)
+        private bool HandleWallWalk(Vector3 dir)
         {
-            Vector3 pos = SpringObject.transform.position + dir * Mathf.Max(1f, TravelledDistance);
-            var ray = new Ray(pos, dir);
+            var ray = new Ray(Rigidbody.position, dir);
             if (Physics.Raycast(ray, out var hit, Character.Config.castDistance, Character.Config.castLayer))
             {
                 Kinematics.Normal = hit.normal;
+
                 Vector3 wallDir = Vector3.ProjectOnPlane(dir, hit.normal);
+                if (wallDir.sqrMagnitude <= 0.0001f)
+                    wallDir = Vector3.ProjectOnPlane(Vector3.up, hit.normal);
+
+                wallDir = wallDir.sqrMagnitude > 0.0001f ? wallDir.normalized : Vector3.up;
+
+                Rigidbody.position = hit.point + hit.normal;
                 Rigidbody.linearVelocity = wallDir * SpringObject.Speed;
-                Rigidbody.rotation = Quaternion.LookRotation(dir, hit.normal);
+                Rigidbody.rotation = Quaternion.LookRotation(wallDir, hit.normal);
+
                 StateMachine.SetState<FStateGround>();
                 Model.StopAirRestore();
+                return true;
             }
+
+            return false;
         }
 
         public void SetSpringObject(Spring springObject)

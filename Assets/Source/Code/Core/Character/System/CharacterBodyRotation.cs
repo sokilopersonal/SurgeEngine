@@ -44,8 +44,7 @@ namespace SurgeEngine.Source.Code.Core.Character.System
             Vector3 safeNormal = GetSafeNormal(normal);
             Quaternion currentRot = rb.rotation;
 
-            Quaternion normalAlignedRot = Quaternion.FromToRotation(currentRot * Vector3.up, safeNormal) * currentRot;
-            Vector3 currentForward = GetPlanarDirection(normalAlignedRot * Vector3.forward, safeNormal, normalAlignedRot * Vector3.right);
+            Vector3 currentForward = GetPlanarDirection(currentRot * Vector3.forward, safeNormal, currentRot * Vector3.right);
 
             Vector3 currentVelocity = Vector3.ProjectOnPlane(vector, safeNormal);
             float currentSpeed = currentVelocity.magnitude;
@@ -59,7 +58,7 @@ namespace SurgeEngine.Source.Code.Core.Character.System
             float rotSpeed = CalculateRotationSpeed(angleDelta, currentSpeed);
 
             Quaternion targetRot = Quaternion.LookRotation(targetDir, safeNormal);
-            Quaternion finalRot = Quaternion.RotateTowards(normalAlignedRot, targetRot, rotSpeed * Time.deltaTime);
+            Quaternion finalRot = Quaternion.RotateTowards(currentRot, targetRot, rotSpeed * Time.deltaTime);
             rb.MoveRotation(finalRot);
         }
 
