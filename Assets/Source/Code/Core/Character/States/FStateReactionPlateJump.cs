@@ -27,7 +27,7 @@ namespace SurgeEngine.Source.Code.Core.Character.States
             _timer = 0;
 
             float distance = Vector3.Distance(_info.start, _endPosition);
-            _jumpDuration = distance / ReactionPlate.Velocity;
+            _jumpDuration = _info.duration > 0f ? _info.duration : distance / ReactionPlate.Velocity;
             
             var dir = (_endPosition - _info.start).normalized;
             Rigidbody.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(dir, Vector3.up));
@@ -89,16 +89,27 @@ namespace SurgeEngine.Source.Code.Core.Character.States
                 return;
             }
     
-            float t = _timer / _jumpDuration;
+            Vector3 targetPosition;
 
-            Vector3 targetPosition = Vector3.Lerp(_info.start, _endPosition, t);
+            if (_info.duration > 0f)
+            {
+                targetPosition = _info.start + _info.velocity * _timer
+                    + Vector3.down * (0.5f * _info.gravity * _timer * _timer);
+            }
+            else
+            {
+                float t = _timer / _jumpDuration;
 
-            float height = 2f;
-            float heightOffset = Mathf.Sin(t * Mathf.PI) * height;
+                targetPosition = Vector3.Lerp(_info.start, _endPosition, t);
 
-            float yOffset = Mathf.Lerp(0, _endPosition.y - _info.start.y, t);
-    
-            targetPosition.y = _info.start.y + yOffset + heightOffset;
+                float height = 2f;
+                float heightOffset = Mathf.Sin(t * Mathf.PI) * height;
+
+                float yOffset = Mathf.Lerp(0, _endPosition.y - _info.start.y, t);
+
+                targetPosition.y = _info.start.y + yOffset + heightOffset;
+            }
+
             Rigidbody.MovePosition(targetPosition);
         }
 
@@ -115,11 +126,26 @@ namespace SurgeEngine.Source.Code.Core.Character.States
     {
         public readonly Vector3 start;
         public readonly ReactionPlate target;
+        public readonly Vector3 velocity;
+        public readonly float duration;
+        public readonly float gravity;
 
         public ReactionPlateJumpInfo(Vector3 start, ReactionPlate target)
         {
             this.start = start;
             this.target  = target;
+            velocity = Vector3.zero;
+            duration = 0f;
+            gravity = ReactionPlate.ReactionJumpGravity;
+        }
+
+        public ReactionPlateJumpInfo(Vector3 start, ReactionPlate target, Vector3 velocity, float duration, float gravity)
+        {
+            this.start = start;
+            this.target  = target;
+            this.velocity = velocity;
+            this.duration = duration;
+            this.gravity = gravity;
         }
     }
 }

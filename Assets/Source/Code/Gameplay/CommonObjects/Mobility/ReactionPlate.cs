@@ -53,7 +53,11 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
         [SerializeField] private float failOutOfControlTime = 0.5f;
 
         [Header("Launch Settings")]
-        [SerializeField] private float jumpMaxVelocity;
+        [SerializeField] private float jumpMinVelocity = 40f;
+        [SerializeField] private float jumpMaxVelocity = 60f;
+        [SerializeField] private bool isPathChange;
+        [SerializeField] private bool isChangeCameraWhenPathChange;
+        [SerializeField] private int score = 1000;
 
         [Header("Sound References")]
         [SerializeField] private EventReference qteTouchSound;
@@ -72,7 +76,15 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
 
         public ReactionPlate Target => target;
         public ReactionPlateType Type => type;
+        public bool IsPathChange => isPathChange;
+        public bool IsChangeCameraWhenPathChange => isChangeCameraWhenPathChange;
+        public int Score => score > 0 ? score : 1000;
         public static float Velocity => 30f;
+
+        // Original ReactionJump tuning (CPlayerSpeedContext parameters).
+        public const float ReactionJumpGravity = 25f;
+        public const float ReactionJumpMinEnterVelocity = 40f;
+        public const float ReactionJumpMaxEnterVelocity = 60f;
 
         public Action<QTEResult> OnQTEResultReceived;
         public event Action OnCorrectButton;
@@ -201,7 +213,9 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
         private async void InitializeQTESequences(float trickTime)
         {
             _countdown = false;
-            float time = Vector3.Distance(_info.start, _info.target.transform.position) / Velocity;
+            float time = _info.duration > 0f
+                ? _info.duration
+                : Vector3.Distance(_info.start, _info.target.transform.position) / Velocity;
             
             if (await UniTask.Delay(TimeSpan.FromSeconds(time * 0.75f), DelayType.DeltaTime, cancellationToken: LifetimeToken).SuppressCancellationThrow())
                 return;
@@ -240,9 +254,9 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
             {
                 OnCorrectButton?.Invoke();
 
-                float additionalScore = 1000f * _qteSequence.time * (1.0f - _timer * 0.01f);
-                int score = 1000;
-                Utility.AddScore(score + (int)additionalScore);
+                float reaction01 = _remainedTime > 0f ? Mathf.Clamp01(_timer / _remainedTime) : 0f;
+                int bonus = Mathf.RoundToInt(Score * reaction01);
+                Utility.AddScore(Score + bonus);
 
                 OnQTEResultReceived.Invoke(QTEResult.Success);
                 
@@ -289,19 +303,68 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
 
         private void Launch(CharacterBase context)
         {
+            if (target == null)
+                return;
+
+            if (isPathChange || target.isPathChange)
+                DetachFromPath(context);
+
             FStateMachine st = context.StateMachine;
             FStateReactionPlateJump plateJump = st.GetState<FStateReactionPlateJump>();
-            ReactionPlateJumpInfo info = new ReactionPlateJumpInfo(context.transform.position, target);
-            
+
+            Vector3 start = context.transform.position;
+            Vector3 endPosition = GetLandingPosition();
+            Vector3 velocity = CalculateLaunchVelocity(start, endPosition,
+                context.Kinematics.HorizontalVelocity.magnitude, out float duration);
+
+            ReactionPlateJumpInfo info = new ReactionPlateJumpInfo(start, target, velocity, duration, ReactionJumpGravity);
+
             target._info = info;
             _info = info;
-            
+
             plateJump.SetInfo(info);
-            
+
             st.SetState<FStateReactionPlateJump>();
 
             if (target.type == ReactionPlateType.Plate)
                 target.InitializeQTESequences(target.preAcceptingTime);
+        }
+
+        private Vector3 GetLandingPosition()
+        {
+            return target.transform.position - target.transform.forward + target.transform.up * 1.225f;
+        }
+
+        private Vector3 CalculateLaunchVelocity(Vector3 start, Vector3 endPosition, float entrySpeed, out float duration)
+        {
+            Vector3 toEnd = endPosition - start;
+            Vector3 horizontal = Vector3.ProjectOnPlane(toEnd, Vector3.up);
+
+            float minVelocity = jumpMinVelocity > 0f ? jumpMinVelocity : ReactionJumpMinEnterVelocity;
+            float maxVelocity = Mathf.Max(jumpMaxVelocity > 0f ? jumpMaxVelocity : ReactionJumpMaxEnterVelocity, minVelocity);
+
+            float clampedEntry = Mathf.Clamp(entrySpeed, ReactionJumpMinEnterVelocity, ReactionJumpMaxEnterVelocity);
+            float speed = Mathf.Clamp(clampedEntry, minVelocity, maxVelocity);
+
+            float horizontalDistance = horizontal.magnitude;
+            duration = speed > 0f ? horizontalDistance / speed : 0f;
+            Vector3 horizontalDir = horizontalDistance > 0.0001f ? horizontal / horizontalDistance : toEnd.normalized;
+            float verticalVelocity = duration > 0f
+                ? (toEnd.y + 0.5f * ReactionJumpGravity * duration * duration) / duration
+                : 0f;
+
+            return horizontalDir * speed + Vector3.up * verticalVelocity;
+        }
+
+        private void DetachFromPath(CharacterBase context)
+        {
+            var mode = context.Kinematics.Mode;
+            mode.Set2DMode(null);
+            mode.SetForwardMode(null);
+            mode.SetDashPath(null);
+
+            if (isChangeCameraWhenPathChange || target != null && target.isChangeCameraWhenPathChange)
+                context.Camera.StateMachine.SetDirection(context.transform.forward);
         }
 
         public float GetTimer()
@@ -328,11 +391,49 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
 
         private void OnDrawGizmosSelected()
         {
-            if (target)
+            if (!target)
+                return;
+
+            Gizmos.color = Color.green;
+
+            Vector3 start = transform.position;
+            Vector3 endPosition = GetLandingPosition();
+            Vector3 velocity = CalculateLaunchVelocity(start, endPosition, ReactionJumpMaxEnterVelocity, out float duration);
+
+            if (duration <= 0f)
             {
-                Gizmos.color = Color.green;
-                Gizmos.DrawLine(transform.position, target.transform.position);
+                Gizmos.DrawLine(start, endPosition);
+                return;
             }
+
+            const int segments = 32;
+            Vector3 previous = start;
+            for (int i = 1; i <= segments; i++)
+            {
+                float t = duration * i / segments;
+                Vector3 point = start + velocity * t + Vector3.down * (0.5f * ReactionJumpGravity * t * t);
+                Gizmos.DrawLine(previous, point);
+                previous = point;
+            }
+
+            Gizmos.DrawWireSphere(endPosition, 0.25f);
+
+#if UNITY_EDITOR
+            float cycle = duration + 0.1f;
+            float animatedTime = (float)(EditorApplication.timeSinceStartup % cycle);
+            if (animatedTime <= duration)
+            {
+                Vector3 animatedPoint = start + velocity * animatedTime
+                    + Vector3.down * (0.5f * ReactionJumpGravity * animatedTime * animatedTime);
+
+                Gizmos.color = Color.yellow;
+                Gizmos.DrawSphere(animatedPoint, 0.18f);
+                Gizmos.DrawWireSphere(animatedPoint, 0.3f);
+                Gizmos.color = Color.green;
+            }
+
+            SceneView.RepaintAll();
+#endif
         }
 
         public void ImportSetData(string objectName, XElement elem)
@@ -351,6 +452,15 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
                     type = ReactionPlateType.End;
                     break;
             }
+
+            preAcceptingTime = HE1Helper.GetFloat(elem, "PreAcceptingTime", preAcceptingTime);
+            mainAcceptingTime = HE1Helper.GetFloat(elem, "MainAcceptingTime", mainAcceptingTime);
+            failOutOfControlTime = HE1Helper.GetFloat(elem, "m_FailOutOfControlTime", failOutOfControlTime);
+            jumpMinVelocity = HE1Helper.GetFloat(elem, "m_JumpMinVelocity", jumpMinVelocity);
+            jumpMaxVelocity = HE1Helper.GetFloat(elem, "m_JumpMaxVelocity", jumpMaxVelocity);
+            isPathChange = HE1Helper.GetBool(elem, "IsPathChange", isPathChange);
+            isChangeCameraWhenPathChange = HE1Helper.GetBool(elem, "IsChangeCameraWhenPathChange", isChangeCameraWhenPathChange);
+            score = HE1Helper.GetInt(elem, "m_Score", score);
         }
 
         public void ResolveTarget(XElement elem, Dictionary<long, StageObject> sceneObjects)
