@@ -90,7 +90,7 @@ namespace SurgeEngine.Source.Code.Core.Character.States.Characters.Sonic
             bool isWater = false;
             if (hit.transform.IsWater(out var surface))
             {
-                surface.Attach(Rigidbody.position, Character);
+                surface.Attach(hit.point, Character);
                 isWater = true;
             }
             

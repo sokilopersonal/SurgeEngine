@@ -57,7 +57,11 @@ namespace SurgeEngine.Source.Code.Core.Character.States
         {
             base.OnFixedTick(dt);
 
-            bool air = !Kinematics.CheckForGroundWithDirection(out var hit, Vector3.down);
+            float airCastDistance = Mathf.Max(
+                Character.Config.castDistance,
+                Mathf.Abs(Kinematics.VerticalVelocity.y) * dt + 0.5f
+            );
+            bool air = !Kinematics.CheckForGroundWithDirection(out var hit, Vector3.down, airCastDistance);
             bool isWater = hit.transform.IsWater(out var surface);
             if (isWater)
             {

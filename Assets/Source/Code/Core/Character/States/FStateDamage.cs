@@ -49,7 +49,7 @@ namespace SurgeEngine.Source.Code.Core.Character.States
             bool isWater = hit.transform.IsWater(out var surface);
             if (isWater)
             {
-                surface.Attach(Rigidbody.position, Character);
+                surface.Attach(hit.point, Character);
                 return;
             }
             

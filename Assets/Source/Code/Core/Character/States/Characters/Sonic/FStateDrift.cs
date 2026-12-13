@@ -63,7 +63,7 @@ namespace SurgeEngine.Source.Code.Core.Character.States.Characters.Sonic
             bool isWater = hit.transform.IsWater(out var surface);
             if (isWater)
             {
-                surface.Attach(Rigidbody.position, Character);
+                surface.Attach(hit.point, Character);
                     
                 if (Kinematics.HorizontalVelocity.magnitude < surface.MinimumSpeed)
                 {

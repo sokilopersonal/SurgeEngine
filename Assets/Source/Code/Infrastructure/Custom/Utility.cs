@@ -57,6 +57,8 @@ namespace SurgeEngine.Source.Code.Infrastructure.Custom
             return GroundTag.Concrete;
         }
 
+        private static readonly int WaterLayer = LayerMask.NameToLayer("WaterCollision");
+
         public static bool IsWater(this Transform transform, out WaterSurface waterSurface)
         {
             if (transform == null)
@@ -64,17 +66,16 @@ namespace SurgeEngine.Source.Code.Infrastructure.Custom
                 waterSurface = null;
                 return false;
             }
-            
-            bool isWater = false;
-            if (transform.gameObject.GetGroundTag() == GroundTag.Water)
-                isWater = true;
-            
-            if (isWater && transform.TryGetComponent(out waterSurface))
-            {
+
+            if (transform.TryGetComponent(out waterSurface))
                 return true;
+
+            if (WaterLayer != -1 && transform.gameObject.layer == WaterLayer)
+            {
+                waterSurface = transform.GetComponentInParent<WaterSurface>();
+                return waterSurface != null;
             }
-            
-            waterSurface = null;
+
             return false;
         }
 

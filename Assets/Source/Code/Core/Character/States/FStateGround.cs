@@ -58,7 +58,7 @@ namespace SurgeEngine.Source.Code.Core.Character.States
             bool isWater = data.transform.IsWater(out var surface);
             if (isWater)
             {
-                surface.Attach(Rigidbody.position, Character);
+                surface.Attach(data.point, Character);
                 
                 if (Kinematics.HorizontalVelocity.magnitude < surface.MinimumSpeed)
                 {
