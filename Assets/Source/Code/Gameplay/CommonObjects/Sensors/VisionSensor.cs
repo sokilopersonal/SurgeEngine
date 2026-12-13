@@ -1,5 +1,7 @@
 ﻿using SurgeEngine.Source.Code.Core.Character.System;
+#if UNITY_EDITOR
 using UnityEditor;
+#endif
 using UnityEngine;
 
 namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Sensors

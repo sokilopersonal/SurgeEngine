@@ -93,11 +93,11 @@ namespace SurgeEngine.Source.Code.Core.Character.System
             Mode = GetComponent<CharacterMode>();
             
             Rigidbody = Character.Rigidbody;
-            Rigidbody.sleepThreshold = -1;
-            Rigidbody.solverIterations = 32;
-            Rigidbody.solverVelocityIterations = 16;
-
             _config = Character.Config;
+
+            Rigidbody.sleepThreshold = -1;
+            Rigidbody.solverIterations = _config.solverIterations;
+            Rigidbody.solverVelocityIterations = _config.solverVelocityIterations;
 
             if (initialGravity == 0) initialGravity = Mathf.Abs(Physics.gravity.y);
             Gravity = initialGravity;
@@ -303,14 +303,14 @@ namespace SurgeEngine.Source.Code.Core.Character.System
             {
                 predictedPos += velocity * deltaTime / steps;
                 Ray ray = new Ray(predictedPos, -predictedNormal);
-                if (Physics.Raycast(ray, out RaycastHit hit, distance, _config.castLayer))
+                if (Physics.Raycast(ray, out RaycastHit hit, distance, _config.castLayer, QueryTriggerInteraction.Collide))
                 {
                     var angle = Vector3.Angle(predictedNormal, hit.normal);
                     if (angle < maxAngleDifference)
                     {
                         predictedPos = hit.point + hit.normal;
                         predictedNormal = hit.normal;
-                        initialVelocity = Quaternion.FromToRotation(Normal, predictedNormal) * initialVelocity;
+                        velocity = Quaternion.FromToRotation(Normal, predictedNormal) * velocity;
                         willBeGrounded = true;
                     }
                 }

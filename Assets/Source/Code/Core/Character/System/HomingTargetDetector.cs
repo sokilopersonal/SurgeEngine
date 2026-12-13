@@ -16,6 +16,8 @@ namespace SurgeEngine.Source.Code.Core.Character.System
 
         public HomingTarget Target { get; private set; }
 
+        private readonly Collider[] _colliders = new Collider[64];
+
         private void FixedUpdate()
         {
             if (!_character.Kinematics.InAir || _character.Flags.HasFlag(FlagType.OutOfControl))
@@ -35,23 +37,29 @@ namespace SurgeEngine.Source.Code.Core.Character.System
         private HomingTarget FindHomingTarget(float radius, float angle, LayerMask mask, LayerMask blockMask)
         {
             mask |= _character.Config.railMask;
-            Collider[] colliders = Physics.OverlapSphere(transform.position, radius, mask, QueryTriggerInteraction.Collide);
+            int hitCount = Physics.OverlapSphereNonAlloc(transform.position, radius, _colliders, mask, QueryTriggerInteraction.Collide);
 
             HomingTarget bestTarget = null;
             float bestDistance = Mathf.Infinity;
+            float minDot = Mathf.Cos(angle * 0.5f * Mathf.Deg2Rad);
 
             Vector3 forwardFlat = transform.forward;
             forwardFlat.y = 0f;
             forwardFlat.Normalize();
 
-            foreach (var col in colliders)
+            for (int i = 0; i < hitCount; i++)
             {
-                HomingTarget target = col.GetComponent<HomingTarget>();
+                var col = _colliders[i];
+                if (col == null) continue;
+
+                HomingTarget target;
                 Vector3 targetPos = col.transform.position;
-                
+
                 if (col.TryGetComponent(out Rail rail))
                 {
-                    var railTarget = rail.GetComponentInChildren<HomingTarget>();
+                    var railTarget = rail.HomingTarget ?? rail.GetComponentInChildren<HomingTarget>();
+                    if (railTarget == null) continue;
+
                     Vector3 playerPos = transform.position + transform.forward * radius / 2;
                     var sample = rail.Data.EvaluateNearest(playerPos);
 
@@ -61,18 +69,20 @@ namespace SurgeEngine.Source.Code.Core.Character.System
                     railTarget.transform.position = Vector3.Lerp(railTarget.transform.position, targetPos, 32 * Time.fixedDeltaTime);
                     target = railTarget;
                 }
-                
-                if (target == null) continue;
+                else if (!col.TryGetComponent(out target))
+                {
+                    continue;
+                }
 
                 Vector3 dir = targetPos - transform.position;
                 Vector3 dirFlat = new Vector3(dir.x, 0f, dir.z).normalized;
-                
+
                 Vector3 dirNorm = dir.normalized;
                 float verticalDot = Mathf.Abs(Vector3.Dot(dirNorm, Vector3.up));
                 if (verticalDot > 0.7f) continue;
 
                 float dot = Vector3.Dot(forwardFlat, dirFlat);
-                if (dot < Mathf.Cos(angle * 0.5f * Mathf.Deg2Rad)) continue;
+                if (dot < minDot) continue;
 
                 float dist = dir.magnitude;
                 if (dist < bestDistance && !Physics.Linecast(transform.position, targetPos + Vector3.up * 0.5f, blockMask))
@@ -82,6 +92,7 @@ namespace SurgeEngine.Source.Code.Core.Character.System
                 }
             }
 
+            global::System.Array.Clear(_colliders, 0, hitCount);
             return bestTarget;
         }
         

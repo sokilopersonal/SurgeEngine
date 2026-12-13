@@ -34,6 +34,12 @@ namespace SurgeEngine.Source.Code.Infrastructure.Tools.Managers
 
             group.alpha = 0;
         }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+                Instance = null;
+        }
         
         public static void LoadGameScene(string name, string displayName = "Stage Act 1")
         {

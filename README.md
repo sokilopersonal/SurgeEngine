@@ -88,6 +88,10 @@ SurgeEngine/
 3. **Open with the required Unity version:**
    - Install **Unity 6 (`6000.4.5f1`)** if you haven't already, then open the project.
    - Wait for Unity to import assets and resolve packages.
+4. **Build the FMOD banks (required for audio):**
+   - The `.bank` files are generated artifacts and are not stored in the repository (they are covered by `.gitignore`), so a fresh clone plays no music or sound effects until they are built.
+   - Install FMOD Studio (a version matching the FMOD Unity integration in `Assets/Plugins/FMOD`), open the project `FMOD/SurgeEngine.fspro`, and press **Build**. The banks are exported to `FMOD/SurgeEngine/Build` (the `sourceBankPath` configured in `Assets/Plugins/FMOD/Resources/FMODStudioSettings.asset`).
+   - Switch back to Unity and let it import the assets — the FMOD integration copies the banks to `Assets/StreamingAssets`, after which audio works in the Editor and in builds. Rebuild the banks the same way whenever events change in FMOD Studio.
 
 > [!NOTE]
 > **Keeping Up to Date:**  

@@ -6,6 +6,7 @@ using SurgeEngine.Source.Code.Gameplay.CommonObjects.Collectables;
 using SurgeEngine.Source.Code.Gameplay.CommonObjects.GoalRing;
 using SurgeEngine.Source.Code.Gameplay.CommonObjects.HUD;
 using SurgeEngine.Source.Code.Gameplay.CommonObjects.System;
+using SurgeEngine.Source.Code.Gameplay.UI;
 using SurgeEngine.Source.Code.Infrastructure.Custom;
 using SurgeEngine.Source.Code.Infrastructure.Tools.Managers;
 using TMPro;
@@ -49,11 +50,19 @@ namespace SurgeEngine.Source.Code.Core.Character.HUD
         
         private Camera _camera;
         private Canvas _canvas;
+        private HomingTargetDetector _homingTargetDetector;
+        private GoalRingScreen _goalRingScreen;
+        private int _lastRingCount = -1;
+        private int _lastScore = -1;
+        private int _lastTime = -1;
+        private bool _homingIconShown;
 
         private void Awake()
         {
             _camera = _character.Camera.GetCamera();
             _canvas = GetComponent<Canvas>();
+            _character.TryGetComponent(out _homingTargetDetector);
+            _homingIconShown = homingIcon.gameObject.activeSelf;
         }
 
         private void OnEnable()
@@ -66,6 +75,12 @@ namespace SurgeEngine.Source.Code.Core.Character.HUD
         {
             ObjectEvents.OnObjectTriggered -= OnObjectTriggered;
             _character.Life.OnRingLoss -= OnRingLoss;
+
+            if (_goalRingScreen != null)
+            {
+                _goalRingScreen.OnFlashEnd -= OnGoalFlashEnd;
+                _goalRingScreen = null;
+            }
         }
 
         private void Update()
@@ -86,31 +101,55 @@ namespace SurgeEngine.Source.Code.Core.Character.HUD
 
         private void UpdateRingCount()
         {
-            ringCountText.text = $"{Stage.Instance.Data.RingCount:000}";
+            int ringCount = Stage.Instance.Data.RingCount;
+            if (ringCount == _lastRingCount)
+                return;
+
+            _lastRingCount = ringCount;
+            ringCountText.text = $"{ringCount:000}";
         }
 
         private void UpdateHUDText(StageData stageData)
         {
-            timeBar.text = $"{TimeFormat}{GetTimeInString(stageData.Time)}";
-            scoreBar.text = $"{ScoreFormat}{stageData.Score:000000}";
+            int time = Mathf.FloorToInt(stageData.Time * 100f);
+            if (time != _lastTime)
+            {
+                _lastTime = time;
+                timeBar.text = $"{TimeFormat}{GetTimeInString(stageData.Time)}";
+            }
+
+            if (stageData.Score != _lastScore)
+            {
+                _lastScore = stageData.Score;
+                scoreBar.text = $"{ScoreFormat}{stageData.Score:000000}";
+            }
         }
 
         private void UpdateHomingTarget()
         {
-            if (_character.TryGetComponent(out HomingTargetDetector detector))
+            if (_homingTargetDetector == null)
+                _character.TryGetComponent(out _homingTargetDetector);
+
+            if (_homingTargetDetector == null)
+                return;
+
+            var target = _homingTargetDetector.Target;
+            if (target)
             {
-                var target = detector.Target;
-                if (target)
+                bool isVisible = _camera.IsObjectInView(target.transform);
+                if (isVisible != _homingIconShown)
                 {
-                    bool isVisible = _camera.IsObjectInView(target.transform);
+                    _homingIconShown = isVisible;
                     homingIcon.gameObject.SetActive(isVisible);
-                    homingIcon.Activate();
-                    if (isVisible) homingIcon.transform.position = _camera.WorldToScreenPoint(target.transform.position);
                 }
-                else
-                {
-                    homingIcon.gameObject.SetActive(false);
-                }
+
+                homingIcon.Activate();
+                if (isVisible) homingIcon.transform.position = _camera.WorldToScreenPoint(target.transform.position);
+            }
+            else if (_homingIconShown)
+            {
+                _homingIconShown = false;
+                homingIcon.gameObject.SetActive(false);
             }
         }
 
@@ -129,8 +168,24 @@ namespace SurgeEngine.Source.Code.Core.Character.HUD
             if (obj is GoalRing goalRing)
             {
                 var screen = goalRing.CurrentGoalScreen;
-                screen.OnFlashEnd += () => gameObject.SetActive(false);
+                if (screen == _goalRingScreen)
+                    return;
+
+                if (_goalRingScreen != null)
+                    _goalRingScreen.OnFlashEnd -= OnGoalFlashEnd;
+
+                _goalRingScreen = screen;
+                _goalRingScreen.OnFlashEnd += OnGoalFlashEnd;
             }
+        }
+
+        private void OnGoalFlashEnd()
+        {
+            if (_goalRingScreen != null)
+                _goalRingScreen.OnFlashEnd -= OnGoalFlashEnd;
+
+            _goalRingScreen = null;
+            gameObject.SetActive(false);
         }
 
         private void OnRingLoss()

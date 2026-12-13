@@ -115,7 +115,7 @@ namespace SurgeEngine.Source.Code.Gameplay.Enemy.EggFighter
             Agent.updatePosition = false;
             Agent.updateRotation = true;
             
-            bool sample = NavMesh.SamplePosition(Vector3.zero, out var hit, 100f, NavMesh.AllAreas);
+            bool sample = NavMesh.SamplePosition(transform.position, out var hit, 100f, NavMesh.AllAreas);
             if (!sample)
                 Agent.enabled = false;
             

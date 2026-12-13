@@ -1,5 +1,7 @@
 ﻿using SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility;
+#if UNITY_EDITOR
 using UnityEditor;
+#endif
 using UnityEngine;
 using UnityEngine.Rendering;
 

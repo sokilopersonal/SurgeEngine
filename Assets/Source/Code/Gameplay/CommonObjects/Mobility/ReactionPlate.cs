@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Xml.Linq;
 using Alchemy.Inspector;
 using Cysharp.Threading.Tasks;
@@ -83,19 +84,34 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
         private Material _material;
         private ReactionPlateJumpInfo _info;
         private bool _countdown;
+        private CancellationTokenSource _lifetimeCts;
 
         [Inject] private CharacterBase _character;
 
         private void OnEnable()
         {
+            _lifetimeCts?.Cancel();
+            _lifetimeCts?.Dispose();
+            _lifetimeCts = new CancellationTokenSource();
             OnQTEResultReceived += HandleQTEResult;
         }
 
         private void OnDisable()
         {
+            _lifetimeCts?.Cancel();
             _material = null;
             OnQTEResultReceived -= HandleQTEResult;
         }
+
+        private void OnDestroy()
+        {
+            _lifetimeCts?.Cancel();
+            _lifetimeCts?.Dispose();
+            _lifetimeCts = null;
+        }
+
+        private CancellationToken LifetimeToken =>
+            _lifetimeCts?.Token ?? CancellationToken.None;
 
 #if UNITY_EDITOR
         private void OnValidate()
@@ -187,13 +203,18 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
             _countdown = false;
             float time = Vector3.Distance(_info.start, _info.target.transform.position) / Velocity;
             
-            await UniTask.Delay(TimeSpan.FromSeconds(time * 0.75f), DelayType.DeltaTime);
-            
+            if (await UniTask.Delay(TimeSpan.FromSeconds(time * 0.75f), DelayType.DeltaTime, cancellationToken: LifetimeToken).SuppressCancellationThrow())
+                return;
+
             ObjectEvents.OnReactionPanelTriggered?.Invoke(this);
             CreateSequence(trickTime);
             _character.Input.OnButtonPressed += HandleButtonPressed;
 
-            await UniTask.Delay(TimeSpan.FromSeconds(0.13f), DelayType.DeltaTime);
+            if (await UniTask.Delay(TimeSpan.FromSeconds(0.13f), DelayType.DeltaTime, cancellationToken: LifetimeToken).SuppressCancellationThrow())
+            {
+                _character.Input.OnButtonPressed -= HandleButtonPressed;
+                return;
+            }
             
             _countdown = true;
         }
@@ -246,16 +267,17 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
                 float minDelay = Mathf.Max(0f, mainAcceptingTime - 0.25f);
                 float delay = Mathf.Max(minDelay, scaledDelay);
 
-                await UniTask.Delay(TimeSpan.FromSeconds(delay), DelayType.DeltaTime);
-                
+                if (await UniTask.Delay(TimeSpan.FromSeconds(delay), DelayType.DeltaTime, cancellationToken: LifetimeToken).SuppressCancellationThrow())
+                    return;
+
                 Launch(_character);
 
                 RuntimeManager.PlayOneShot(qteSuccessSound);
             }
             else
             {
-                if (_timer > 0.0f)
-                    await UniTask.Delay(TimeSpan.FromSeconds(mainAcceptingTime), DelayType.DeltaTime);
+                if (_timer > 0.0f && await UniTask.Delay(TimeSpan.FromSeconds(mainAcceptingTime), DelayType.DeltaTime, cancellationToken: LifetimeToken).SuppressCancellationThrow())
+                    return;
 
                 _character.Flags.RemoveFlag(FlagType.OutOfControl);
                 if (failOutOfControlTime > 0) _character.Flags.AddFlag(new Flag(FlagType.OutOfControl, failOutOfControlTime));

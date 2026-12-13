@@ -1,5 +1,7 @@
 
+#if UNITY_EDITOR
 using UnityEditor;
+#endif
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.SceneManagement;
@@ -121,6 +123,9 @@ namespace SurgeEngine.Source.Code.Shaders
 
         void OnDestroy()
         {
+            if (Instance == this)
+                Instance = null;
+
             if (mode == Mode.Tracing && _graphicsStateCollection != null)
             {
                 _graphicsStateCollection.EndTrace();

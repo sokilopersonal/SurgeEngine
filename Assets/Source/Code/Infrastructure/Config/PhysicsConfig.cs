@@ -10,6 +10,10 @@ namespace SurgeEngine.Source.Code.Infrastructure.Config
         public AnimationCurve castDistanceCurve;
         public LayerMask castLayer;
 
+        [Header("Solver")]
+        public int solverIterations = 32;
+        public int solverVelocityIterations = 16;
+
         [Header("Base Physics")]
         public float topSpeed = 28;
         public float maxSpeed = 35;

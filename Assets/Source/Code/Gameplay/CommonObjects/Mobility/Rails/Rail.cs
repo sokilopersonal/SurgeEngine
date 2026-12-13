@@ -17,6 +17,7 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility.Rails
         public SplineContainer Container => container;
         public float Radius => radius;
         public SplineData Data { get; private set; }
+        public HomingTarget HomingTarget { get; private set; }
 
         [Inject] private DiContainer _diContainer;
 
@@ -43,6 +44,7 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility.Rails
                 {
                     var homingTargetPrefab = op.Result.GetComponent<HomingTarget>();
                     var target = Instantiate(homingTargetPrefab, transform, false);
+                    HomingTarget = target;
                     target.OnTargetReached.AddListener(AttachToRail);
                     target.SetDistanceThreshold(1f);
 

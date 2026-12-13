@@ -60,6 +60,14 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.System
         private void OnDisable()
         {
             ObjectEvents.OnObjectTriggered -= OnObjectTriggered;
+            if (_character != null)
+                _character.StateMachine.OnStateAssign -= OnCharacterState;
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+                Instance = null;
         }
 
         private void OnCharacterState(FState obj)
