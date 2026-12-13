@@ -9,6 +9,9 @@ namespace SurgeEngine.Source.Code.Core.Character.System
     {
         private readonly CharacterBase _character;
         private const float SpeedThreshold = 3.5f;
+        private const float VelocityBlendMultiplier = 8f;
+        private const float InputThresholdSqr = 0.02f * 0.02f;
+        private const float MinVectorSqr = 0.0001f;
 
         public CharacterBodyRotation(CharacterBase character)
         {
@@ -20,10 +23,12 @@ namespace SurgeEngine.Source.Code.Core.Character.System
         /// </summary>
         public void RotateBody(Vector3 normal)
         {
-            Vector3 vel = _character.Kinematics.Velocity;
-            if (vel.sqrMagnitude > 0.01f)
+            Vector3 safeNormal = GetSafeNormal(normal);
+            Vector3 velOnPlane = Vector3.ProjectOnPlane(_character.Kinematics.Velocity, safeNormal);
+
+            if (velOnPlane.sqrMagnitude > MinVectorSqr)
             {
-                Quaternion targetRotation = Quaternion.LookRotation(vel, normal);
+                Quaternion targetRotation = Quaternion.LookRotation(velOnPlane.normalized, safeNormal);
                 _character.Kinematics.Rigidbody.MoveRotation(targetRotation);
             }
         }
@@ -35,13 +40,27 @@ namespace SurgeEngine.Source.Code.Core.Character.System
         {
             var kinematics = _character.Kinematics;
             var rb = kinematics.Rigidbody;
-            Vector3 inputDir = kinematics.GetInputDir();
-            
-            AlignToNormal(normal, rb);
-            
-            Vector3 currentVelocity = Vector3.ProjectOnPlane(vector, normal);
+
+            Vector3 safeNormal = GetSafeNormal(normal);
+            Quaternion currentRot = rb.rotation;
+
+            Quaternion normalAlignedRot = Quaternion.FromToRotation(currentRot * Vector3.up, safeNormal) * currentRot;
+            Vector3 currentForward = GetPlanarDirection(normalAlignedRot * Vector3.forward, safeNormal, normalAlignedRot * Vector3.right);
+
+            Vector3 currentVelocity = Vector3.ProjectOnPlane(vector, safeNormal);
             float currentSpeed = currentVelocity.magnitude;
-            RotateWithInput(HasValidInput(inputDir) ? inputDir : rb.transform.forward, currentVelocity, currentSpeed, normal, angleDelta, rb);
+
+            Vector3 inputDir = kinematics.GetInputDir();
+            Vector3 desiredDir = inputDir.sqrMagnitude > InputThresholdSqr
+                ? GetPlanarDirection(inputDir, safeNormal, currentForward)
+                : currentForward;
+
+            Vector3 targetDir = CalculateTargetDirection(desiredDir, currentVelocity, currentSpeed, safeNormal);
+            float rotSpeed = CalculateRotationSpeed(angleDelta, currentSpeed);
+
+            Quaternion targetRot = Quaternion.LookRotation(targetDir, safeNormal);
+            Quaternion finalRot = Quaternion.RotateTowards(normalAlignedRot, targetRot, rotSpeed * Time.deltaTime);
+            rb.MoveRotation(finalRot);
         }
 
         /// <summary>
@@ -49,118 +68,103 @@ namespace SurgeEngine.Source.Code.Core.Character.System
         /// </summary>
         public void VelocityRotation(Vector3 vel)
         {
-            float dot = Vector3.Dot(vel, Vector3.up);
-            Vector3 left = Vector3.Cross(vel, Vector3.up);
+            if (vel.sqrMagnitude <= MinVectorSqr)
+                return;
 
-            if (dot >= 0.99f)
-            {
-                AlignToUpward();
-            }
-            else
-            {
-                AlignToVelocity(vel, left);
-            }
-        }
-        
-        private bool HasValidInput(Vector3 inputDir)
-        {
-            return inputDir.magnitude > 0.02f;
-        }
+            var rb = _character.Kinematics.Rigidbody;
+            Vector3 velDir = vel.normalized;
+            float dot = Vector3.Dot(velDir, Vector3.up);
 
-        private void RotateWithInput(Vector3 inputDir, Vector3 currentVelocity, float currentSpeed, 
-            Vector3 normal, float angleDelta, Rigidbody rb)
-        {
-            Vector3 targetDir = CalculateTargetDirection(inputDir, currentVelocity, currentSpeed, normal);
-            float rotSpeed = CalculateRotationSpeed(angleDelta, currentSpeed);
-
-            if (targetDir != Vector3.zero)
+            if (Mathf.Abs(dot) >= 0.99f)
             {
-                var targetRot = Quaternion.LookRotation(targetDir, normal);
-                var finalRot = Quaternion.RotateTowards(rb.rotation, targetRot, rotSpeed * Time.deltaTime);
-                rb.MoveRotation(finalRot);
+                Quaternion currentRot = rb.rotation;
+                Quaternion upAlignment = Quaternion.FromToRotation(currentRot * Vector3.up, velDir) * currentRot;
+                rb.MoveRotation(upAlignment);
+                return;
             }
+
+            Vector3 left = Vector3.Cross(velDir, Vector3.up).normalized;
+            Vector3 forward = Vector3.Cross(velDir, left).normalized;
+            rb.MoveRotation(Quaternion.LookRotation(forward, velDir));
         }
 
-        private Vector3 CalculateTargetDirection(Vector3 inputDir, Vector3 currentVelocity, 
-            float currentSpeed, Vector3 normal)
+        public bool AlignToUpOverTime(float deltaTime, ref float remainingTime)
         {
-            Vector3 targetDir = Vector3.ProjectOnPlane(inputDir.normalized, Vector3.up);
+            var rb = _character.Kinematics.Rigidbody;
+            Quaternion currentRot = rb.rotation;
+            Vector3 currentUp = currentRot * Vector3.up;
 
-            if (currentSpeed > SpeedThreshold)
+            if (Vector3.Angle(currentUp, Vector3.up) < 0.1f)
             {
-                var velDir = Vector3.ProjectOnPlane(currentVelocity.normalized, normal);
-                float t = CalculateVelocityBlendFactor(currentSpeed) * 8f;
-                targetDir = Vector3.Slerp(inputDir.normalized, velDir, t).normalized;
+                remainingTime = 0f;
+                return true;
             }
 
-            return targetDir;
+            float t = 1f;
+            if (remainingTime > 0f)
+            {
+                t = Mathf.Clamp01(deltaTime / remainingTime);
+                remainingTime = Mathf.Max(0f, remainingTime - deltaTime);
+            }
+
+            Vector3 newUp = Vector3.Slerp(currentUp, Vector3.up, t).normalized;
+            Vector3 newForward = GetPlanarDirection(currentRot * Vector3.forward, newUp, currentRot * Vector3.right);
+
+            rb.MoveRotation(Quaternion.LookRotation(newForward, newUp));
+            return remainingTime <= 0f;
+        }
+
+        private Vector3 CalculateTargetDirection(Vector3 desiredDir, Vector3 currentVelocity, float currentSpeed, Vector3 normal)
+        {
+            if (currentSpeed <= SpeedThreshold || currentVelocity.sqrMagnitude <= MinVectorSqr)
+                return desiredDir;
+
+            Vector3 velDir = currentVelocity.normalized;
+            float blend = CalculateVelocityBlendFactor(currentSpeed);
+            float signedAngle = Vector3.SignedAngle(desiredDir, velDir, normal);
+
+            return (Quaternion.AngleAxis(signedAngle * blend, normal) * desiredDir).normalized;
         }
 
         private float CalculateVelocityBlendFactor(float currentSpeed)
         {
-            float speedRange = _character.Config.topSpeed - SpeedThreshold;
-            float t = Mathf.Clamp01((currentSpeed - SpeedThreshold) / speedRange);
-            return t;
+            float topSpeed = _character.Config.topSpeed;
+            if (topSpeed <= SpeedThreshold)
+                return 1f;
+
+            float normalizedSpeed = (currentSpeed - SpeedThreshold) / (topSpeed - SpeedThreshold);
+            return Mathf.Clamp01(normalizedSpeed * VelocityBlendMultiplier);
         }
 
         private float CalculateRotationSpeed(float angleDelta, float currentSpeed)
         {
             float t = Mathf.InverseLerp(SpeedThreshold, _character.Config.topSpeed, currentSpeed);
             float smooth = Mathf.SmoothStep(0f, 1f, t);
-
             float rotationMultiplier = Mathf.Lerp(1f, 0.5f, smooth);
+
             return angleDelta * rotationMultiplier;
         }
 
-        private void AlignToNormal(Vector3 normal, Rigidbody rb)
+        private static Vector3 GetSafeNormal(Vector3 normal)
         {
-            Quaternion upRotation = Quaternion.FromToRotation(rb.transform.up, normal) * rb.rotation;
-            rb.MoveRotation(upRotation);
+            return normal.sqrMagnitude > MinVectorSqr ? normal.normalized : Vector3.up;
         }
 
-        private void AlignToUpward()
+        private static Vector3 GetPlanarDirection(Vector3 vector, Vector3 normal, Vector3 fallback)
         {
-            var rb = _character.Kinematics.Rigidbody;
-            Quaternion upAlignment = Quaternion.FromToRotation(_character.Rigidbody.transform.up, Vector3.up) * rb.rotation;
-            rb.MoveRotation(upAlignment);
-        }
+            Vector3 projected = Vector3.ProjectOnPlane(vector, normal);
+            if (projected.sqrMagnitude > MinVectorSqr)
+                return projected.normalized;
 
-        private void AlignToVelocity(Vector3 vel, Vector3 left)
-        {
-            if (vel.sqrMagnitude > 0.1f)
-            {
-                Vector3 forward = Vector3.Cross(vel, left);
-                _character.Kinematics.Rigidbody.MoveRotation(Quaternion.LookRotation(forward, vel));
-            }
-        }
-        
-        public bool AlignToUpOverTime(float deltaTime, ref float remainingTime)
-        {
-            var rb = _character.Kinematics.Rigidbody;
+            Vector3 fallbackProjected = Vector3.ProjectOnPlane(fallback, normal);
+            if (fallbackProjected.sqrMagnitude > MinVectorSqr)
+                return fallbackProjected.normalized;
 
-            Vector3 currentUp = rb.transform.up;
-            float angle = Vector3.Angle(currentUp, Vector3.up);
+            Vector3 ortho = Vector3.Cross(normal, Vector3.right);
+            if (ortho.sqrMagnitude <= MinVectorSqr)
+                ortho = Vector3.Cross(normal, Vector3.forward);
 
-            if (angle < 0.1f)
-                return true;
-
-            float t = 1f;
-            if (remainingTime > 0f)
-            {
-                t = Mathf.Clamp01(deltaTime / remainingTime);
-                remainingTime -= deltaTime;
-            }
-
-            Vector3 newUp = Vector3.Slerp(currentUp, Vector3.up, t).normalized;
-            Vector3 forward = rb.transform.forward;
-            Vector3 newForward = Vector3.ProjectOnPlane(forward, newUp).normalized;
-            if (newForward.sqrMagnitude < 0.001f)
-                newForward = Vector3.ProjectOnPlane(rb.transform.right, newUp).normalized;
-
-            Quaternion targetRotation = Quaternion.LookRotation(newForward, newUp);
-            rb.MoveRotation(targetRotation);
-
-            return remainingTime <= 0f;
+            return ortho.normalized;
         }
     }
 }
