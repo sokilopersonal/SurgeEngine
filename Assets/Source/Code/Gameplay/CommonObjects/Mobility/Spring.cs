@@ -86,6 +86,49 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
         private void OnDrawGizmosSelected()
         {
             TrajectoryDrawer.DrawTrajectory(transform.position, Direction, Color.green, speed, keepVelocityDistance);
+            DrawAnimatedFlightPoint(transform.position);
+        }
+
+        protected void DrawAnimatedFlightPoint(Vector3 startPosition)
+        {
+#if UNITY_EDITOR
+            if (speed <= 0f)
+                return;
+
+            Vector3 direction = Direction.normalized;
+            float keepTime = keepVelocityDistance > 0f ? keepVelocityDistance / speed : 0f;
+            Vector3 releasePosition = startPosition + direction * keepVelocityDistance;
+
+            float gravity = Mathf.Abs(Physics.gravity.y);
+            float upVelocity = direction.y * speed;
+            float releaseHeight = direction.y * keepVelocityDistance;
+            float discriminant = upVelocity * upVelocity + 2f * gravity * releaseHeight;
+            float fallTime = discriminant > 0f ? (upVelocity + Mathf.Sqrt(discriminant)) / gravity : 0f;
+
+            float flightTime = keepTime + fallTime;
+            if (flightTime <= 0f)
+                return;
+
+            float cycle = flightTime + 0.5f;
+            float time = (float)(EditorApplication.timeSinceStartup % cycle);
+
+            Vector3 point;
+            if (time <= keepTime)
+            {
+                point = startPosition + direction * (speed * time);
+            }
+            else
+            {
+                float fallT = time - keepTime;
+                point = releasePosition + direction * (speed * fallT) + Vector3.down * (0.5f * gravity * fallT * fallT);
+            }
+
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawSphere(point, 0.18f);
+            Gizmos.DrawWireSphere(point, 0.3f);
+
+            SceneView.RepaintAll();
+#endif
         }
 
         public virtual void ImportSetData(string objectName, XElement elem)

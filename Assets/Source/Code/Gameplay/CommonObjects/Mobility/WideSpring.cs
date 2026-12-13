@@ -33,6 +33,8 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
                 Gizmos.DrawLine(prev, next);
                 prev = next;
             }
+
+            DrawAnimatedFlightPoint(transform.position + Vector3.up * 0.5f);
         }
     }
 }
