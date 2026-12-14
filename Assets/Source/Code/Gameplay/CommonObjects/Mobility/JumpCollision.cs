@@ -7,6 +7,10 @@ using SurgeEngine.Source.Code.Infrastructure.Custom.Drawers;
 using SurgeEngine.Source.Code.Tools;
 using UnityEngine;
 
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
+
 namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
 {
     /// <summary>
@@ -76,7 +80,53 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
         {
             TrajectoryDrawer.DrawTrajectory(transform.position + transform.up, Utility.GetImpulseWithPitch(transform.forward, -transform.right, pitch, impulseOnNormal), Color.green, impulseOnNormal);
             TrajectoryDrawer.DrawTrajectory(transform.position + transform.up, Utility.GetImpulseWithPitch(transform.forward, -transform.right, pitch, impulseOnBoost), Color.cyan, impulseOnBoost);
+            DrawAnimatedFlightPoint(transform.position + transform.up, Utility.GetImpulseWithPitch(transform.forward, -transform.right, pitch, impulseOnNormal), Color.yellow);
+            DrawAnimatedFlightPoint(transform.position + transform.up, Utility.GetImpulseWithPitch(transform.forward, -transform.right, pitch, impulseOnBoost), new Color(0.2f, 0.8f, 1f));
         }
+
+        private void DrawAnimatedFlightPoint(Vector3 startPosition, Vector3 impulse, Color color)
+        {
+#if UNITY_EDITOR
+            if (impulse.sqrMagnitude <= 0f)
+                return;
+
+            float gravity = Mathf.Abs(Physics.gravity.y);
+            float flightTime = GetTrajectoryDuration(startPosition, impulse);
+            float cycle = flightTime + 0.5f;
+            float time = (float)(EditorApplication.timeSinceStartup % cycle);
+
+            if (time > flightTime)
+                return;
+
+            Vector3 point = startPosition + impulse * time + Vector3.down * (0.5f * gravity * time * time);
+
+            Gizmos.color = color;
+            Gizmos.DrawSphere(point, 0.18f);
+            Gizmos.DrawWireSphere(point, 0.3f);
+
+            SceneView.RepaintAll();
+#endif
+        }
+
+#if UNITY_EDITOR
+        private static float GetTrajectoryDuration(Vector3 startPosition, Vector3 velocity)
+        {
+            const float timeStep = 0.05f;
+            const int trajectoryPoints = 256;
+
+            Trajectory.Calculate(startPosition, velocity, velocity.magnitude, timeStep, trajectoryPoints,
+                Physics.gravity, out Vector3[] positions, out _);
+
+            int layerMask = 1 << LayerMask.NameToLayer("Default");
+            for (int i = 0; i < positions.Length - 1; i++)
+            {
+                if (Physics.Linecast(positions[i], positions[i + 1], out _, layerMask, QueryTriggerInteraction.Ignore))
+                    return (i + 1) * timeStep;
+            }
+
+            return trajectoryPoints * timeStep;
+        }
+#endif
 
         public void ImportSetData(string objectName, XElement elem)
         {

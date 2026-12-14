@@ -34,7 +34,7 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
                 prev = next;
             }
 
-            DrawAnimatedFlightPoint(transform.position + Vector3.up * 0.5f);
+            DrawAnimatedFlightPoint(transform.position + Vector3.up * 0.5f, false);
         }
     }
 }

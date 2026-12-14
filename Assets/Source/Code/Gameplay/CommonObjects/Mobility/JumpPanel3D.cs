@@ -21,6 +21,8 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
         {
             TrajectoryDrawer.DrawTrajectory(StartPosition, Utility.GetImpulseWithPitch(-transform.forward, transform.right, Pitch, impulseOnNormal), Color.green, impulseOnNormal);
             TrajectoryDrawer.DrawTrajectory(StartPosition, Utility.GetImpulseWithPitch(-transform.forward, transform.right, Pitch, impulseOnBoost), Color.blue, impulseOnBoost);
+            DrawAnimatedFlightPoint(StartPosition, Utility.GetImpulseWithPitch(-transform.forward, transform.right, Pitch, impulseOnNormal), Color.yellow);
+            DrawAnimatedFlightPoint(StartPosition, Utility.GetImpulseWithPitch(-transform.forward, transform.right, Pitch, impulseOnBoost), Color.cyan);
         }
     }
 }

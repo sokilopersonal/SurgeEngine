@@ -8,6 +8,10 @@ using SurgeEngine.Source.Code.Infrastructure.Custom.Drawers;
 using SurgeEngine.Source.Code.Tools;
 using UnityEngine;
 
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
+
 namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
 {
     [SelectionBase]
@@ -79,7 +83,72 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
             
             // Up
             TrajectoryDrawer.DrawTrajectory(transform.position, Utility.GetImpulseWithPitch(transform.up, transform.right, upShotPitch, upShotForce), Color.green, upShotForce);
+
+            DrawAnimatedFlightPoint(transform.forward * forwardShotForce, forwardShotOutOfControl, Color.cyan);
+            DrawAnimatedFlightPoint(-transform.up * downShotForce, downShotOutOfControl, Color.magenta);
+            DrawAnimatedFlightPoint(Utility.GetImpulseWithPitch(transform.up, transform.right, upShotPitch, upShotForce), upShotOutOfControl, Color.yellow);
         }
+
+        private void DrawAnimatedFlightPoint(Vector3 velocity, float keepTime, Color color)
+        {
+#if UNITY_EDITOR
+            if (velocity.sqrMagnitude <= 0f)
+                return;
+
+            Vector3 startPosition = transform.position;
+            Vector3 releasePosition = startPosition + velocity * keepTime;
+
+            float gravity = Mathf.Abs(Physics.gravity.y);
+            float fallTime = GetTrajectoryDuration(releasePosition, velocity);
+
+            float flightTime = keepTime + fallTime;
+            if (flightTime <= 0f)
+                return;
+
+            float cycle = flightTime + 0.5f;
+            float time = (float)(EditorApplication.timeSinceStartup % cycle);
+
+            if (time > flightTime)
+                return;
+
+            Vector3 point;
+            if (time <= keepTime)
+            {
+                point = startPosition + velocity * time;
+            }
+            else
+            {
+                float fallT = time - keepTime;
+                point = releasePosition + velocity * fallT + Vector3.down * (0.5f * gravity * fallT * fallT);
+            }
+
+            Gizmos.color = color;
+            Gizmos.DrawSphere(point, 0.18f);
+            Gizmos.DrawWireSphere(point, 0.3f);
+
+            SceneView.RepaintAll();
+#endif
+        }
+
+#if UNITY_EDITOR
+        private static float GetTrajectoryDuration(Vector3 startPosition, Vector3 velocity)
+        {
+            const float timeStep = 0.05f;
+            const int trajectoryPoints = 256;
+
+            Trajectory.Calculate(startPosition, velocity, velocity.magnitude, timeStep, trajectoryPoints,
+                Physics.gravity, out Vector3[] positions, out _);
+
+            int layerMask = 1 << LayerMask.NameToLayer("Default");
+            for (int i = 0; i < positions.Length - 1; i++)
+            {
+                if (Physics.Linecast(positions[i], positions[i + 1], out _, layerMask, QueryTriggerInteraction.Ignore))
+                    return (i + 1) * timeStep;
+            }
+
+            return trajectoryPoints * timeStep;
+        }
+#endif
 
         public void ImportSetData(string objectName, XElement elem)
         {

@@ -419,7 +419,7 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
             Gizmos.DrawWireSphere(endPosition, 0.25f);
 
 #if UNITY_EDITOR
-            float cycle = duration + 0.1f;
+            float cycle = duration + 0.5f;
             float animatedTime = (float)(EditorApplication.timeSinceStartup % cycle);
             if (animatedTime <= duration)
             {

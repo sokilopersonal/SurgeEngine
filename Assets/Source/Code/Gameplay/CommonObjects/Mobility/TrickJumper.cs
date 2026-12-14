@@ -12,6 +12,10 @@ using SurgeEngine.Source.Code.Tools;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
+
 namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
 {
     public class TrickJumper : StageObject, IHE1Importable
@@ -320,7 +324,77 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
                 Color.green,
                 secondSpeed
             );
+            DrawAnimatedFlightPoint(peakPosition);
         }
+
+        private void DrawAnimatedFlightPoint(Vector3 peakPosition)
+        {
+#if UNITY_EDITOR
+            if (firstSpeed <= 0f)
+                return;
+
+            float gravity = Mathf.Abs(Physics.gravity.y);
+            Vector3 firstVelocity = Utility.GetCross(transform, firstPitch, true).normalized * firstSpeed;
+            Vector3 secondVelocity = Utility.GetCross(transform, secondPitch, true).normalized * secondSpeed;
+
+            float apexTime = firstVelocity.y > 0f ? firstVelocity.y / gravity : 0.1f;
+            float failTime = GetTrajectoryDuration(StartPosition, firstVelocity);
+            float secondFallTime = secondSpeed > 0f ? GetTrajectoryDuration(peakPosition, secondVelocity) : 0f;
+            float successTime = apexTime + secondFallTime;
+
+            float cycle = Mathf.Max(successTime, failTime) + 0.5f;
+            float time = (float)(EditorApplication.timeSinceStartup % cycle);
+
+            if (time <= successTime)
+            {
+                Vector3 point;
+                if (time <= apexTime)
+                {
+                    point = StartPosition + firstVelocity * time + Vector3.down * (0.5f * gravity * time * time);
+                }
+                else
+                {
+                    float secondT = time - apexTime;
+                    point = peakPosition + secondVelocity * secondT + Vector3.down * (0.5f * gravity * secondT * secondT);
+                }
+
+                Gizmos.color = Color.yellow;
+                Gizmos.DrawSphere(point, 0.18f);
+                Gizmos.DrawWireSphere(point, 0.3f);
+            }
+
+            if (time > apexTime && time <= failTime)
+            {
+                Vector3 failPoint = StartPosition + firstVelocity * time + Vector3.down * (0.5f * gravity * time * time);
+
+                Gizmos.color = Color.cyan;
+                Gizmos.DrawSphere(failPoint, 0.18f);
+                Gizmos.DrawWireSphere(failPoint, 0.3f);
+            }
+
+            SceneView.RepaintAll();
+#endif
+        }
+
+#if UNITY_EDITOR
+        private static float GetTrajectoryDuration(Vector3 startPosition, Vector3 velocity)
+        {
+            const float timeStep = 0.05f;
+            const int trajectoryPoints = 256;
+
+            Trajectory.Calculate(startPosition, velocity, velocity.magnitude, timeStep, trajectoryPoints,
+                Physics.gravity, out Vector3[] positions, out _);
+
+            int layerMask = 1 << LayerMask.NameToLayer("Default");
+            for (int i = 0; i < positions.Length - 1; i++)
+            {
+                if (Physics.Linecast(positions[i], positions[i + 1], out _, layerMask, QueryTriggerInteraction.Ignore))
+                    return (i + 1) * timeStep;
+            }
+
+            return trajectoryPoints * timeStep;
+        }
+#endif
 
         public void ImportSetData(string objectName, XElement elem)
         {
