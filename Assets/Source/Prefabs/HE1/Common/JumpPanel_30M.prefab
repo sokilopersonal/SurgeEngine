@@ -209,6 +209,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 16824cb9c3674819841f6c0cfdef76b3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  <SetID>k__BackingField: 0
   impulseOnNormal: 30
   impulseOnBoost: 30
   outOfControl: 0.5
@@ -242,7 +243,7 @@ GameObject:
   m_Component:
   - component: {fileID: 7223178922809606449}
   - component: {fileID: 8609235885841027940}
-  m_Layer: 7
+  m_Layer: 0
   m_Name: CollisionBox
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -258,8 +259,8 @@ Transform:
   m_GameObject: {fileID: 7176745753427582179}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.092, z: 1.295}
-  m_LocalScale: {x: 1.06, y: 1.1, z: 1.2}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 3608609915363134172}
@@ -285,7 +286,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
-  m_Mesh: {fileID: 5553194799085056521, guid: 615118bf8e8ff4849a45ccc965b6cea0, type: 3}
+  m_Mesh: {fileID: -2373251713417285993, guid: 051aedb2cf1026f4d8384271db29494b, type: 3}
 --- !u!1 &7398573145080767358
 GameObject:
   m_ObjectHideFlags: 0

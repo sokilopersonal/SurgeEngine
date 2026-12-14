@@ -31,8 +31,8 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
         {
             base.ImportSetData(objectName, elem);
             
-            int angleType = (int)HE1Helper.GetFloat(elem, "AngleType");
-            pitch = angleType == 0 ? 15 : angleType == 1 ? 30 : angleType > 1 ? angleType : 0;
+            float angleType = HE1Helper.GetFloat(elem, "AngleType", 15f);
+            pitch = angleType == 45f ? 30f : angleType;
         }
     }
 }

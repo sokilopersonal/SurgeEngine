@@ -22,6 +22,10 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
 
         protected virtual Vector3 StartPosition => transform.position;
 
+        // Original CObjJumpBoard requires the player's velocity along the launch
+        // direction to exceed this value (dot product gates in the hit handler).
+        private const float MinApproachDot = 10f;
+
         protected void Launch(CharacterBase context, float pitch)
         {
             bool boosted = false;
@@ -33,14 +37,19 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
                 }
             }
 
+            Vector3 impulse = Utility.GetImpulseWithPitch(-transform.forward, transform.right, pitch,
+                !boosted ? impulseOnNormal : impulseOnBoost);
+
+            float approachDot = Vector3.Dot(impulse.normalized, context.Kinematics.Velocity);
+            if (approachDot <= MinApproachDot)
+                return;
+
             if (boosted)
                 context.Effects.JumpDeluxEffect.Toggle(true);
 
             var disableCollision = new DisableCollision<FStateJumpPanel>();
 
             context.transform.forward = Vector3.Cross(-transform.right, Vector3.up);
-            Vector3 impulse = Utility.GetImpulseWithPitch(-transform.forward, transform.right, pitch,
-                !boosted ? impulseOnNormal : impulseOnBoost);
             context.Kinematics.Rigidbody.linearVelocity = impulse;
 
             disableCollision.Disable(context, collision);
