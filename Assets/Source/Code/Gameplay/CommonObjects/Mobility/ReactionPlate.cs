@@ -50,7 +50,9 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
         [SerializeField] private Collider col;
 
         [Header("QTE Settings")]
+        [Tooltip("Duration of the QTE window (gauge drain) once the prompt appears on this plate. Also scales the delay before the next launch after a successful press (earlier press = longer wait) and the delay before the fail push-off on a wrong button. Used when this plate is the flight target.")]
         [SerializeField] private float mainAcceptingTime = 0.5f;
+        [Tooltip("Lead time before landing: the prompt appears and input starts being accepted when the remaining flight time to this plate drops to this value. Bigger = prompt shows earlier in the flight; if it exceeds the whole flight time, the prompt appears right at launch. Used when this plate is the flight target.")]
         [SerializeField] private float preAcceptingTime = 1;
         [SerializeField] private float failOutOfControlTime = 0.5f;
 
