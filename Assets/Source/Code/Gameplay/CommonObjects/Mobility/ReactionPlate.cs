@@ -40,6 +40,8 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
     {
         private static readonly int InputDevice = Shader.PropertyToID("_InputDevice");
         private const float MaxFrameTime = 0.33f;
+        private const float FailPushSpeed = 6f;
+        private const float FailPushUpSpeed = 2f;
 
         [Header("General Settings")]
         [SerializeField] private ReactionPlateType type;
@@ -79,6 +81,8 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
         public bool IsPathChange => isPathChange;
         public bool IsChangeCameraWhenPathChange => isChangeCameraWhenPathChange;
         public int Score => score > 0 ? score : 1000;
+        public float PreAcceptingTime => preAcceptingTime;
+        public float MainAcceptingTime => mainAcceptingTime;
         public static float Velocity => 30f;
 
         // Original ReactionJump tuning (CPlayerSpeedContext parameters).
@@ -210,26 +214,20 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
             }
         }
 
-        private async void InitializeQTESequences(float trickTime)
+        // Original ReactionJump: the flight state opens the accepting window once the
+        // remaining flight time drops to PreAcceptingTime; the window then lasts
+        // MainAcceptingTime (no artificial delay / countdown lag).
+        public void BeginQTEWindow()
         {
-            _countdown = false;
-            float time = _info.duration > 0f
-                ? _info.duration
-                : Vector3.Distance(_info.start, _info.target.transform.position) / Velocity;
-            
-            if (await UniTask.Delay(TimeSpan.FromSeconds(time * 0.75f), DelayType.DeltaTime, cancellationToken: LifetimeToken).SuppressCancellationThrow())
+            if (_qteSequence != null)
                 return;
+
+            _countdown = false;
 
             ObjectEvents.OnReactionPanelTriggered?.Invoke(this);
-            CreateSequence(trickTime);
+            CreateSequence(mainAcceptingTime);
             _character.Input.OnButtonPressed += HandleButtonPressed;
 
-            if (await UniTask.Delay(TimeSpan.FromSeconds(0.13f), DelayType.DeltaTime, cancellationToken: LifetimeToken).SuppressCancellationThrow())
-            {
-                _character.Input.OnButtonPressed -= HandleButtonPressed;
-                return;
-            }
-            
             _countdown = true;
         }
 
@@ -297,6 +295,22 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
                 if (failOutOfControlTime > 0) _character.Flags.AddFlag(new Flag(FlagType.OutOfControl, failOutOfControlTime));
                 _character.StateMachine.SetState<FStateAir>();
 
+                // Knocked off the plate: small push away from the plate center, as if
+                // he slipped off it. World-space axes on purpose: the plate's local
+                // up/forward are rotated (up points along the flight direction).
+                // OutOfControl blocks deceleration, so the push carries him clear
+                // of the plate before control returns.
+                Vector3 fromCenter = _character.transform.position - transform.position;
+                Vector3 pushDir = Vector3.ProjectOnPlane(fromCenter, Vector3.up);
+                if (pushDir.sqrMagnitude < 0.0001f)
+                    pushDir = Vector3.ProjectOnPlane(_character.transform.forward, Vector3.up);
+                if (pushDir.sqrMagnitude > 0.0001f)
+                {
+                    pushDir.Normalize();
+                    _character.Kinematics.Rigidbody.linearVelocity =
+                        pushDir * FailPushSpeed + Vector3.up * FailPushUpSpeed;
+                }
+
                 RuntimeManager.PlayOneShot(qteFailSound);
             }
         }
@@ -325,9 +339,6 @@ namespace SurgeEngine.Source.Code.Gameplay.CommonObjects.Mobility
             plateJump.SetInfo(info);
 
             st.SetState<FStateReactionPlateJump>();
-
-            if (target.type == ReactionPlateType.Plate)
-                target.InitializeQTESequences(target.preAcceptingTime);
         }
 
         private Vector3 GetLandingPosition()

@@ -5,11 +5,12 @@ using UnityEngine;
 
 namespace SurgeEngine.Source.Code.Core.Character.States
 {
-    public class FStateReactionPlateJump : FCharacterState
+    public class FStateReactionPlateJump : FStateAirObject
     {
         private ReactionPlateJumpInfo _info;
         private float _timer;
         private float _jumpDuration;
+        private bool _qteShown;
 
         private Vector3 _endPosition;
 
@@ -25,6 +26,7 @@ namespace SurgeEngine.Source.Code.Core.Character.States
             Kinematics.ResetVelocity();
             
             _timer = 0;
+            _qteShown = false;
 
             float distance = Vector3.Distance(_info.start, _endPosition);
             _jumpDuration = _info.duration > 0f ? _info.duration : distance / ReactionPlate.Velocity;
@@ -47,6 +49,17 @@ namespace SurgeEngine.Source.Code.Core.Character.States
             var target = _info.target;
             
             _timer += dt;
+
+            // Original: the prompt appears when the remaining flight time falls
+            // to the target plate's PreAcceptingTime (checked every tick here,
+            // instead of a timer based on a fraction of the flight).
+            if (!_qteShown && target.Type == ReactionPlateType.Plate &&
+                _jumpDuration - _timer <= target.PreAcceptingTime)
+            {
+                _qteShown = true;
+                target.BeginQTEWindow();
+            }
+
             if (_timer >= _jumpDuration)
             {
                 Rigidbody.MovePosition(_endPosition);
