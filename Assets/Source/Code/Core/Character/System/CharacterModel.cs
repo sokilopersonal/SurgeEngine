@@ -1,4 +1,5 @@
 ﻿using System.Collections;
+using System.Collections.Generic;
 using SurgeEngine.Source.Code.Core.Character.States;
 using UnityEngine;
 
@@ -27,6 +28,13 @@ namespace SurgeEngine.Source.Code.Core.Character.System
 
         private CharacterBodyRotation _bodyRotation;
 
+        [Header("Invincibility Blink")]
+        [SerializeField] private float blinkInterval = 0.08f;
+
+        private readonly Dictionary<Renderer, bool> _blinkRenderers = new();
+        private bool _blinkVisible = true;
+        private bool _wasInvincible;
+
         private void Awake()
         {
             _collisionStartHeight = Collision.height;
@@ -36,6 +44,48 @@ namespace SurgeEngine.Source.Code.Core.Character.System
             Collision.excludeLayers |= LayerMask.GetMask("Collision"); // TODO: Move collision to kinematics
             
             _bodyRotation = new CharacterBodyRotation(Character);
+            CacheRenderers();
+        }
+
+        private void CacheRenderers()
+        {
+            foreach (var renderer in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                _blinkRenderers[renderer] = renderer.enabled;
+
+            foreach (var renderer in GetComponentsInChildren<MeshRenderer>(true))
+                _blinkRenderers[renderer] = renderer.enabled;
+        }
+
+        private void Update()
+        {
+            bool invincible = Character.Flags.HasFlag(FlagType.Invincible);
+
+            if (invincible)
+            {
+                bool visible = Mathf.FloorToInt(Time.time / blinkInterval) % 2 == 0;
+                if (visible != _blinkVisible)
+                    SetRenderersVisible(visible);
+            }
+            else if (_wasInvincible)
+            {
+                SetRenderersVisible(true);
+            }
+
+            _wasInvincible = invincible;
+        }
+
+        private void SetRenderersVisible(bool visible)
+        {
+            foreach (var pair in _blinkRenderers)
+                pair.Key.enabled = visible ? pair.Value : false;
+
+            _blinkVisible = visible;
+        }
+
+        private void OnDisable()
+        {
+            if (!_blinkVisible)
+                SetRenderersVisible(true);
         }
 
         private void FixedUpdate()
