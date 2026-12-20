@@ -59,6 +59,10 @@ namespace SurgeEngine.Source.Code.Core.Character.CameraSystem.Pans
         private const float MaxPitch = 85f;
         private const float LateralOffsetResetSpeed = 3.25f;
         private const float MinCollisionDistance = 0.1f;
+        private const float ReactionRollMaxAngle = 10f;
+        private const float ReactionRollSmoothTime = 0.3f;
+        private float _reactionRoll;
+        private float _reactionRollVelocity;
 
         private bool IsAuto => Character.Input.IsAutoCamera();
 
@@ -75,6 +79,8 @@ namespace SurgeEngine.Source.Code.Core.Character.CameraSystem.Pans
 
             _pitchAuto = 0;
             _yawAuto = 0;
+            _reactionRoll = 0;
+            _reactionRollVelocity = 0;
         }
 
         public override void OnExit()
@@ -107,6 +113,7 @@ namespace SurgeEngine.Source.Code.Core.Character.CameraSystem.Pans
             ZLag();
             YLag(_master.YLagMin, _master.YLagMax);
             XLag();
+            ReactionRoll(dt);
             LateralOffset();
     
             Setup(CalculateCameraTarget(GetDistance() * distance), CalculateTarget());
@@ -318,7 +325,42 @@ namespace SurgeEngine.Source.Code.Core.Character.CameraSystem.Pans
         protected virtual void SetRotation(Vector3 actorPosition)
         {
             Vector3 dir = actorPosition + GetOffset() - StatePosition;
-            if (dir != Vector3.zero) StateRotation = Quaternion.LookRotation(dir);
+            if (dir != Vector3.zero)
+                StateRotation = Quaternion.LookRotation(dir) *
+                    Quaternion.AngleAxis(_reactionRoll, Vector3.forward);
+        }
+
+        // Original ReactionLand: while standing on a reaction plate (its L/R/U
+        // turn variants) the camera gains a slight roll toward the side the
+        // next plate lies on, in screen space, so it reads the same from any
+        // camera orbit.
+        private void ReactionRoll(float dt)
+        {
+            float target = 0f;
+
+            if (Character.StateMachine.CurrentState is FStateReactionPlate &&
+                Character.StateMachine.GetState(out FStateReactionPlateJump jumpState))
+            {
+                var plate = jumpState.TargetPlate;
+                var next = plate != null ? plate.Target : null;
+
+                if (next != null)
+                {
+                    Vector3 toNextDir = Vector3.ProjectOnPlane(
+                        next.transform.position - plate.transform.position, Vector3.up);
+                    Vector3 cameraRightDir = Vector3.ProjectOnPlane(
+                        _stateMachine.Transform.right, Vector3.up);
+
+                    if (toNextDir.sqrMagnitude > 0.0001f && cameraRightDir.sqrMagnitude > 0.0001f)
+                    {
+                        float side = Vector3.Dot(toNextDir.normalized, cameraRightDir.normalized);
+                        target = side * ReactionRollMaxAngle;
+                    }
+                }
+            }
+
+            _reactionRoll = Mathf.SmoothDamp(_reactionRoll, target, ref _reactionRollVelocity,
+                ReactionRollSmoothTime, Mathf.Infinity, dt);
         }
 
         private float GetAutoAngle()

@@ -126,6 +126,8 @@ namespace SurgeEngine.Source.Code.Core.Character.States
             Rigidbody.MovePosition(targetPosition);
         }
 
+        public ReactionPlate TargetPlate => _info.target;
+
         public void SetInfo(ReactionPlateJumpInfo info)
         {
             _info = info;
