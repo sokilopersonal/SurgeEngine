@@ -6,7 +6,6 @@ namespace SurgeEngine.Source.Code.Core.Character.CameraSystem.Pans
 {
     public class PathCameraPan : CameraBasePan<PathPanData>
     {
-        private float _timer;
         private SplineData _splineData;
 
         public PathCameraPan(CharacterBase owner) : base(owner) { }
@@ -25,7 +24,7 @@ namespace SurgeEngine.Source.Code.Core.Character.CameraSystem.Pans
             _splineData.EvaluateWorld(out var pos, out var tg, out _, out _);
             
             Vector3 target = pos + tg * _panData.offsetOnEye;
-            StatePosition = Vector3.Lerp(StatePosition, target, 64 * dt); // A little bit of smoothness
+            StatePosition = Vector3.Lerp(StatePosition, target, Mathf.Clamp01(64 * dt)); // A little bit of smoothness
             StateRotation = SetRotation(Quaternion.LookRotation(tg));
             StateFOV = _panData.fov;
             

@@ -84,8 +84,11 @@ namespace SurgeEngine.Source.Code.Core.Character.CameraSystem
             state.OnFinished -= HandleAnimFinished;
         }
 
+        public static float NormalizeAngle(float angle) => Mathf.DeltaAngle(0f, angle);
+
         public override void Tick(float dt)
         {
+            Yaw = NormalizeAngle(Yaw);
             _characterPosition = _character.transform.position;
             base.Tick(dt);
 

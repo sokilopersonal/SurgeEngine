@@ -145,7 +145,8 @@ namespace SurgeEngine.Source.Code.Core.Character.CameraSystem
 
         public Transform GetCameraTransform() => _cameraTransform;
         
-        public T GetModifier<T>() where T : BaseCameraModifier => _modifiersDictionary[typeof(T)] as T;
+        public T GetModifier<T>() where T : BaseCameraModifier =>
+            _modifiersDictionary.TryGetValue(typeof(T), out var value) ? value as T : null;
         public T GetModifier<T>(out T modifier) where T : BaseCameraModifier
         {
             if (_modifiersDictionary.TryGetValue(typeof(T), out var value))
@@ -163,20 +164,34 @@ namespace SurgeEngine.Source.Code.Core.Character.CameraSystem
             StateMachine.Load();
         }
 
+        private static GUIStyle _debugBackgroundStyle;
+        private static GUIStyle _debugLabelStyle;
+
+        private static void EnsureDebugStyles()
+        {
+            if (_debugBackgroundStyle != null)
+                return;
+
+            _debugBackgroundStyle = new GUIStyle();
+            _debugBackgroundStyle.stretchWidth = true;
+            _debugBackgroundStyle.stretchHeight = true;
+            _debugBackgroundStyle.normal.background = new Texture2D(1, 1);
+            _debugBackgroundStyle.normal.background.SetPixel(0, 0, new Color(0.8f, 0.8f, 0.8f, 0.75f));
+            _debugBackgroundStyle.normal.background.Apply();
+
+            _debugLabelStyle = new GUIStyle();
+            _debugLabelStyle.fontSize = 16;
+            _debugLabelStyle.normal.textColor = Color.black;
+        }
+
         private void OnGUI()
         {
             if (Debug.isDebugBuild && showDebugText && StateMachine != null && StateMachine.CurrentState != null)
             {
-                var style = new GUIStyle();
-                style.stretchWidth = true;
-                style.stretchHeight = true;
-                style.normal.background = new Texture2D(1, 1);
-                style.normal.background.SetPixel(0, 0, new Color(0.8f, 0.8f, 0.8f, 0.75f));
-                style.normal.background.Apply();
+                EnsureDebugStyles();
 
-                var labelStyle = new GUIStyle();
-                labelStyle.fontSize = 16; 
-                labelStyle.normal.textColor = Color.black;
+                var style = _debugBackgroundStyle;
+                var labelStyle = _debugLabelStyle;
                 
                 using (new GUILayout.VerticalScope(style))
                 {

@@ -31,7 +31,7 @@ namespace SurgeEngine.Source.Code.Core.Character.CameraSystem.Pans
             var modeSide = Character.Kinematics.Mode.ModeSide;
             if (modeSide == null)
             {
-                return Vector3.zero;
+                return CalculateTarget();
             }
 
             var sample = Character.Kinematics.Mode.SideSample;

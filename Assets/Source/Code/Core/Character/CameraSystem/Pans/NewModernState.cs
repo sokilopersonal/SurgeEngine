@@ -64,17 +64,24 @@ namespace SurgeEngine.Source.Code.Core.Character.CameraSystem.Pans
 
         public NewModernState(CharacterBase owner) : base(owner)
         {
-            ObjectEvents.OnObjectTriggered += OnObjectTriggered;
         }
 
         public override void OnEnter()
         {
             base.OnEnter();
             
+            ObjectEvents.OnObjectTriggered += OnObjectTriggered;
             ResetDashPanelLag();
 
             _pitchAuto = 0;
             _yawAuto = 0;
+        }
+
+        public override void OnExit()
+        {
+            base.OnExit();
+
+            ObjectEvents.OnObjectTriggered -= OnObjectTriggered;
         }
 
         public override void OnTick(float dt)
@@ -113,9 +120,8 @@ namespace SurgeEngine.Source.Code.Core.Character.CameraSystem.Pans
 
             var pos = CalculateTarget();
 
-            float maxDist = originalDistance *
-                (_stateMachine.Master.GetModifier<BoostDistanceCameraModifier>(out var m) ? m.Value : 1f) + _forwardLag;
-            float collDist = CalculateCollisionDistance(pos, StatePosition - pos, maxDist);
+            float maxDist = originalDistance + _forwardLag;
+            float collDist = CalculateCollisionDistance(pos, dir, maxDist);
 
             if (_dashLagTimer > 0f)
             {
@@ -126,7 +132,8 @@ namespace SurgeEngine.Source.Code.Core.Character.CameraSystem.Pans
 
             _dashLagOffset = Mathf.SmoothDamp(_dashLagOffset, _dashLagTarget, ref _dashLagVelocity, DashLagSmoothTime);
 
-            return pos + dir * (collDist + _dashLagOffset);
+            float totalDist = collDist < maxDist ? collDist : collDist + _dashLagOffset;
+            return pos + dir * totalDist;
         }
 
         protected virtual Vector3 CalculateTarget()
@@ -178,7 +185,7 @@ namespace SurgeEngine.Source.Code.Core.Character.CameraSystem.Pans
                 _excludedStates.Any(state => state.IsAssignableFrom(Character.StateMachine.CurrentState.GetType()));
             
             Vector3 vel = Character.Kinematics.Velocity;
-            bool allowLag = !Character.Kinematics.CheckForGround(out _) && !isExcludedState; // In the air
+            bool allowLag = Character.Kinematics.InAir && !isExcludedState; // In the air
             float targetYLag = allowLag
                 ? Mathf.Clamp(vel.y * YLagVelocityFactor, min, max) 
                 : 0f;

@@ -15,12 +15,18 @@ namespace SurgeEngine.Source.Code.Core.Character.CameraSystem
 
         public event Action<ChangeVolumeCamera> OnTopChanged;
 
+        private static int CompareVolumes(ChangeVolumeCamera a, ChangeVolumeCamera b)
+        {
+            int byPriority = a.Priority.CompareTo(b.Priority);
+            return byPriority != 0 ? byPriority : a.GetInstanceID().CompareTo(b.GetInstanceID());
+        }
+
         public void Register(ChangeVolumeCamera vol)
         {
             if (_volumes.Contains(vol) || !vol.Target) return;
 
             _volumes.Add(vol);
-            _volumes.Sort((a, b) => a.Priority.CompareTo(b.Priority));
+            _volumes.Sort(CompareVolumes);
             NotifyTopChanged();
         }
 
@@ -28,7 +34,7 @@ namespace SurgeEngine.Source.Code.Core.Character.CameraSystem
         {
             if (!_volumes.Remove(vol)) return;
 
-            _volumes.Sort((a, b) => a.Priority.CompareTo(b.Priority));
+            _volumes.Sort(CompareVolumes);
             NotifyTopChanged();
         }
 

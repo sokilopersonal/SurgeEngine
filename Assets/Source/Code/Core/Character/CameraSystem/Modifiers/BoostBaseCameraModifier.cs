@@ -62,6 +62,12 @@ namespace SurgeEngine.Source.Code.Core.Character.CameraSystem.Modifiers
                     
                     yield return null;
                 }
+
+                if (!active)
+                {
+                    BoostBlendFactor = 0f;
+                    Value = 1f;
+                }
             }
         }
 

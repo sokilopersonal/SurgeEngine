@@ -6,7 +6,6 @@ namespace SurgeEngine.Source.Code.Core.Character.CameraSystem.Pans
     public class CameraBasePan<T> : CameraState, IPanState<T> where T : PanData
     {
         protected T _panData;
-        protected CameraData Data;
         
         protected CameraBasePan(CharacterBase owner) : base(owner) { }
 
