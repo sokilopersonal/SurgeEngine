@@ -7,7 +7,7 @@
 <img width="1920" height="967" alt="Surge Engine Preview" src="https://github.com/user-attachments/assets/010aec57-938a-4019-b89d-f1cc6d1398ae" />
 
 > [!NOTE]
-> **AI Assisted Code:** This project contains **AI Assisted Code**. Parts of the codebase, tooling, and refactoring were developed with the assistance of AI tools.
+> **AI Content:** This project contains **AI Assisted Code**. Parts of the codebase, tooling, and refactoring were developed with the assistance of AI tools. I also generated an icon for this project (don't blame me)
 
 ---
 
